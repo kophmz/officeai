@@ -28,7 +28,19 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-if (-not $DllPath) { $DllPath = Join-Path $root 'bin\Debug\net472\OfficeAI.WordAddIn.dll' }
+if (-not $DllPath) {
+    # 两种布局都认：发布包里 word\ 与本脚本同级；开发树里在 bin\<config>\net472。
+    $candidates = @(
+        (Join-Path $root 'word'),
+        (Join-Path $root 'bin\Release\net472'),
+        (Join-Path $root 'bin\Debug\net472')
+    )
+    $found = $candidates | Where-Object { Test-Path (Join-Path $_ 'OfficeAI.WordAddIn.dll') } | Select-Object -First 1
+    if (-not $found) {
+        throw "OfficeAI.WordAddIn.dll not found in: $($candidates -join '  |  ') - run 'dotnet build src/OfficeAI.WordAddIn' first"
+    }
+    $DllPath = Join-Path $found 'OfficeAI.WordAddIn.dll'
+}
 if (-not (Test-Path $DllPath)) { throw "missing $DllPath - run 'dotnet build src/OfficeAI.WordAddIn' first" }
 $DllPath = (Resolve-Path $DllPath).Path
 

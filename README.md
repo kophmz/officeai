@@ -2,6 +2,22 @@
 
 在 Excel 和 Word 里用自然语言改表格、改文档的加载项。侧边面板里对话，AI 直接动当前工作簿/文档，每批改动都能撤销。
 
+## 不想编译？直接用发布包
+
+[Releases](../../releases) 里有编译好的绿色包，解压即可用，不需要 .NET SDK：
+
+```
+OfficeAI\
+  portable              绿色包标记：配置与个人数据都留在包内
+  excel\                Excel 加载项与面板资源
+  word\                 Word 加载项与面板资源
+  install-excel.ps1     安装 / 卸载 Excel 加载项
+  install-word.ps1      安装 Word 加载项（需管理员）
+  uninstall-word.ps1    卸载 Word 加载项（需管理员）
+```
+
+解压后**不要移动文件夹**（注册表里记的是绝对路径），然后跑对应的 `install-*.ps1`。
+
 ## 架构
 
 一个解决方案，两个宿主共用同一套 Core：
@@ -95,3 +111,7 @@ docs\       决策记录（ADR）、工具契约、runbook
 - `docs/officeai-adr.md` —— 决策真值，每条带「反转条件」
 - `docs/officeai-tools.md` —— 工具契约规格
 - `docs/officeai-runbook.md` —— 怎么跑、怎么测、怎么修
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。

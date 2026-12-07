@@ -59,14 +59,19 @@ if ($Uninstall) {
     return
 }
 
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $configuration = if ($Release) { 'Release' } else { 'Debug' }
-$root = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))
-$folder = Join-Path $root "src\OfficeAI.ExcelAddIn\bin\$configuration\net472"
-$xll = Join-Path $folder 'OfficeAI.ExcelAddIn-AddIn64.xll'
 
-if (-not (Test-Path $xll)) {
-    throw "xll not found: $xll  (build it first: dotnet build src\OfficeAI.ExcelAddIn -c $configuration)"
+# 两种布局都认：发布包里 excel\ 与本脚本同级；开发树里在 src\OfficeAI.ExcelAddIn\bin\<config>\net472。
+$candidates = @(
+    (Join-Path $here 'excel'),
+    (Join-Path (Split-Path -Parent (Split-Path -Parent $here)) "src\OfficeAI.ExcelAddIn\bin\$configuration\net472")
+)
+$folder = $candidates | Where-Object { Test-Path (Join-Path $_ 'OfficeAI.ExcelAddIn-AddIn64.xll') } | Select-Object -First 1
+if (-not $folder) {
+    throw "xll not found in: $($candidates -join '  |  ')  (build it first: dotnet build src\OfficeAI.ExcelAddIn -c $configuration)"
 }
+$xll = Join-Path $folder 'OfficeAI.ExcelAddIn-AddIn64.xll'
 
 # A lone xll cannot load: it needs these next to it.
 $missing = @()
