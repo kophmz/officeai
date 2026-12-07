@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    对外接口的命令行 + MCP 服务（ADR-024 之后的对等物，对标 genoffice 的 `genoffice` CLI 与 MCP）。
+
+    为什么选 net472 而不是 net10：这台机器装的是 Office 365 对应的 .NET Framework，
+    net472 无需另装运行时，编出来就是一个几百 KB 的 exe，扔在项目里直接能用。
+    它本身不碰 COM——所有活都转发给 Excel 里的加载项，所以只要是个能发 HTTP 的进程就行。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>OfficeAI.Cli</RootNamespace>
+    <AssemblyName>officeai</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="System.Text.Json" Version="10.0.9" />
+    <ProjectReference Include="..\OfficeAI.Contracts\OfficeAI.Contracts.csproj" />
+    <ProjectReference Include="..\OfficeAI.Core\OfficeAI.Core.csproj" />
+  </ItemGroup>
+
+</Project>

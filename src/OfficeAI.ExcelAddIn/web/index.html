@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>OfficeAI · Excel 加载项（P1 骨架）</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; background:#f7f8fa; color:#1f2329;
+         font:13px/1.6 "Microsoft YaHei","Segoe UI",sans-serif; }
+  h1 { font-size:15px; margin:0 0 12px; font-weight:600; }
+  .card { background:#fff; border:1px solid #e5e7eb; border-radius:10px;
+          padding:12px 14px; margin-bottom:10px; }
+  .row { display:flex; justify-content:space-between; gap:10px; padding:3px 0; }
+  .row .k { color:#6b7280; flex:none; }
+  .row .v { text-align:right; word-break:break-all; }
+  .ok { color:#1a7f4b; font-weight:600; }
+  .bad { color:#b42318; font-weight:600; }
+  .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  button { border:1px solid #d0d5dd; background:#fff; border-radius:8px;
+           padding:6px 10px; cursor:pointer; font:inherit; }
+  button:hover { background:#f3f4f6; }
+  button.danger { color:#b42318; border-color:#f0b4ae; }
+  #errbox { display:none; margin-top:8px; padding:8px; border:1px solid #f0b4ae;
+            background:#fff5f4; border-radius:6px; color:#b42318; white-space:pre-wrap;
+            font:11px/1.4 Consolas,monospace; max-height:110px; overflow:auto; }
+  .hint { color:#6b7280; font-size:11px; margin-top:8px; }
+</style>
+</head>
+<body>
+  <h1>OfficeAI · Excel 加载项（P1 骨架）</h1>
+
+  <div class="card">
+    <div class="row"><span class="k">宿主 / 运行时</span><span class="v" id="host">等待回推…</span></div>
+    <div class="row"><span class="k">页面地址</span><span class="v" id="href">—</span></div>
+    <div class="btns">
+      <button id="rerun">重跑 Core 探针</button>
+      <button id="boom" class="danger">故意抛异常</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="k">Core 资产调用</span><span class="v" id="coreState">未跑</span></div>
+    <div class="row"><span class="k">提示词长度 / 八条铁律</span><span class="v" id="prompt">—</span></div>
+    <div class="row"><span class="k">契约层 snake_case</span><span class="v" id="json">—</span></div>
+    <div class="row"><span class="k">Journal 记录 / 撤销 op</span><span class="v" id="journal">—</span></div>
+    <div class="row"><span class="k">逆序恢复地址</span><span class="v" id="reverse">—</span></div>
+    <div class="row"><span class="k">CoreLog 落盘</span><span class="v" id="log">—</span></div>
+    <div class="row"><span class="k">异常兜底</span><span class="v" id="boomState">未跑</span></div>
+    <div id="errbox"></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="k">读工具直调（COM 对账用）</span><span class="v" id="toolState">未跑</span></div>
+    <div class="row"><span class="k">写工具 apply_ops</span><span class="v" id="opsState">未跑</span></div>
+    <div class="row"><span class="k">筛选/条件格式/透视表</span><span class="v" id="ops2State">未跑</span></div>
+    <div class="row"><span class="k">模型自己写入 H1</span><span class="v" id="writeState">未跑</span></div>
+    <div class="row"><span class="k">写场景工具/步数</span><span class="v" id="writeMeta">—</span></div>
+    <div class="row"><span class="k">模型自主调工具读表</span><span class="v" id="chatState">未跑</span></div>
+    <div class="row"><span class="k">工具调用 / 步数</span><span class="v" id="chatAddr">—</span></div>
+    <div class="row"><span class="k">模型答复</span><span class="v" id="chatReply">—</span></div>
+    <div class="row"><span class="k">耗时 / 来源</span><span class="v" id="chatMeta">—</span></div>
+  </div>
+
+  <div class="hint">所有结果由加载项写进 <code>logs/excel-addin-probe.jsonl</code>，验收脚本读日志判定，不靠肉眼看这里。</div>
+
+<script src="pane.js"></script>
+</body>
+</html>

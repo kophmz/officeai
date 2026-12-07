@@ -1,0 +1,180 @@
+<!-- 无头截图用的壳页：脚本与样式直接指向 src/OfficeAI.ExcelAddIn/web/（不拷贝，避免过期）。
+     场景由 location.hash 选，见 fake.js；用法见 .workbuddy/memory/chapters/08-ops.md §8.6。 -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OfficeAI</title>
+  <link rel="stylesheet" href="../../../src/OfficeAI.ExcelAddIn/web/app.css" />
+</head>
+<body class="theme-light">
+  <!-- 顶部条：左边牌子，右边三颗按钮（移到另一侧 / 新对话 / 收起）。
+       面板头三颗按钮，位置、尺寸、间距统一。 -->
+  <header class="panel-head">
+    <span class="panel-title">
+      <span class="panel-mark" aria-hidden="true"></span>OfficeAI
+    </span>
+    <div class="panel-actions">
+      <button id="btn-move-side" class="ai-header-btn" title="移到左侧" aria-label="移到左侧">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+             stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1" />
+          <path d="M11.5 2.5v11M4 8h5M7 5.8 9.2 8 7 10.2" />
+        </svg>
+      </button>
+      <button id="btn-new-chat" class="ai-header-btn hidden" title="新对话" aria-label="新对话">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+             stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M13.5 7.2v-3A1.7 1.7 0 0 0 11.8 2.5H4.2a1.7 1.7 0 0 0-1.7 1.7v6.1a1.7 1.7 0 0 0 1.7 1.7h1.1v2l2.6-2h1.3" />
+          <path d="M12.2 9.4v4M10.2 11.4h4" />
+        </svg>
+      </button>
+      <button id="btn-collapse" class="ai-header-btn" title="收起 AI 面板" aria-label="收起 AI 面板">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+             stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1" />
+          <path d="M5.5 2.5v11" />
+          <path d="M12.5 8H8.1M9.8 5.9 7.7 8l2.1 2.1" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="messages" class="messages"></main>
+
+  <!-- 模型与接口。字段规格沿用原版：标签在上、控件 32 高灰底、头身脚三段 -->
+  <div id="model-modal" class="modal hidden">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-card cfg" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+
+      <div class="cfg-head">
+        <div class="cfg-titles">
+          <div class="cfg-title" id="modal-title">模型与接口</div>
+          <div class="cfg-note">保存后立即生效，下一句话就走这家</div>
+        </div>
+        <button id="btn-close-modal" class="cfg-x" title="关闭">✕</button>
+      </div>
+
+      <div class="cfg-body">
+        <div class="wb-field">
+          <div class="wb-lbl">
+            <span>供应商</span>
+            <a class="wb-lnk" id="cfg-doc" href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">文档 ↗</a>
+          </div>
+          <select id="cfg-supplier" class="wb-ctl"></select>
+          <div class="wb-hint" id="cfg-sup-note"></div>
+        </div>
+
+        <div class="wb-field">
+          <div class="wb-lbl"><span>API Key</span><span class="wb-sub" id="cfg-key-hint"></span></div>
+          <div class="wb-keyrow">
+            <input id="cfg-key" class="wb-ctl" type="password" spellcheck="false" autocomplete="off" placeholder="sk-…" />
+            <button id="btn-test-conn" class="wb-btn" type="button">测试</button>
+          </div>
+        </div>
+
+        <div class="wb-field">
+          <div class="wb-lbl"><span>模型</span><span class="wb-sub" id="cfg-model-hint"></span></div>
+          <div class="combo">
+            <input id="cfg-model" class="wb-ctl" spellcheck="false" autocomplete="off" placeholder="选完供应商会自动列出" />
+            <button class="combo-btn" type="button" tabindex="-1" aria-label="展开模型列表">▾</button>
+            <div class="combo-panel" id="cfg-model-panel"></div>
+          </div>
+        </div>
+
+        <div class="wb-field">
+          <div class="wb-lbl"><span>Base URL</span><span class="wb-sub" id="cfg-base-hint"></span></div>
+          <input id="cfg-base" class="wb-ctl" spellcheck="false" placeholder="https://…/v1" />
+        </div>
+
+        <div class="wb-field">
+          <div class="wb-lbl"><span>单次输出上限</span><span class="wb-sub">tokens</span></div>
+          <input id="cfg-max" class="wb-ctl" type="number" min="256" max="393216" step="256" placeholder="8192" />
+          <div class="wb-hint">已关闭思考模式。推理模型的思维链也计入这里，低于 4096 会出现「正文为空」。</div>
+        </div>
+
+        <details class="cfg-more">
+          <summary>高级：额外请求参数</summary>
+          <textarea id="cfg-extra" rows="2" spellcheck="false" placeholder="留空即用默认（已关闭思考模式）"></textarea>
+          <div class="wb-hint">
+            厂商私有开关原样并入请求体。想开思考模式填
+            <code>{"thinking":{"type":"enabled"}}</code>；换千问时用 <code>{"enable_thinking":false}</code>。
+          </div>
+        </details>
+
+        <div class="wb-hint cfg-status" id="cfg-status"></div>
+      </div>
+
+      <div class="cfg-foot">
+        <div class="wb-hint" id="cfg-file"></div>
+        <div class="cfg-actions">
+          <button id="btn-cancel-cfg" class="wb-btn wb-btn--flat" type="button">取消</button>
+          <button id="btn-save-cfg" class="primary" type="button">保存</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 进度行已取消："处理中 / 思考中"都在消息气泡里，
+       底部再放一条只会重复说明同一件事（而且会抢走输入卡的注意力）。 -->
+
+  <footer class="composer">
+    <nav id="menu" class="menu hidden">
+      <div id="menu-info" class="menu-info">连接中…</div>
+      <button id="btn-open-model" class="menu-item">模型与接口</button>
+      <button id="btn-clear-log" class="menu-item">清空对话</button>
+    </nav>
+
+    <div class="composer-card">
+      <div id="composer-header" class="ai-composer-header hidden"></div>
+      <textarea id="intent" rows="1" placeholder="让 AI 分析或修改这个工作簿…"
+                title="Enter 发送 · Shift+Enter 换行"></textarea>
+      <div class="composer-bar">
+        <button id="btn-model" class="chip" title="选择模型">
+          <span id="model-name">…</span><span class="caret">▾</span>
+        </button>
+        <!-- 会话累计用量：只在供应商真的报了 token 时显示（不报就不占位，也不显示 0） -->
+        <span id="session-usage" class="ai-usage-chip hidden" title="本次会话累计用量"></span>
+        <button id="btn-plus" class="menu-btn" title="添加文件 / 技能">＋</button>
+        <button id="btn-menu" class="menu-btn" title="更多"><span id="status-dot" class="dot"></span>⋯</button>
+        <span class="spacer"></span>
+        <button id="btn-send" class="send" title="发送（Enter）">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 「＋」菜单：添加文件 / 技能。技能从父项右侧展开（「技能 ›」） -->
+    <nav id="plus-menu" class="menu hidden">
+      <button id="btn-add-file" class="menu-item">添加文件</button>
+      <div class="menu-sub">
+        <button id="btn-skills" class="menu-item menu-item--sub">
+          <span>技能</span><span class="caret">›</span>
+        </button>
+        <div id="skill-panel" class="sub-panel hidden"></div>
+      </div>
+    </nav>
+
+    <input id="skill-input" type="file" multiple hidden accept=".md,.markdown,.txt" />
+
+    <input id="file-input" type="file" multiple hidden
+           accept=".csv,.tsv,.txt,.md,.json,.log,.xml,.html,.yaml,.yml" />
+
+    <div id="model-pop" class="model-pop hidden">
+      <div class="pop-title" id="model-vendor">模型</div>
+      <div id="model-list" class="pop-list"></div>
+      <button id="btn-manage-models" class="menu-item">管理模型</button>
+    </div>
+  </footer>
+
+  <script src="fake.js"></script>
+  <script src="../../../src/OfficeAI.ExcelAddIn/web/render.js"></script>
+  <script src="../../../src/OfficeAI.ExcelAddIn/web/app.js"></script>
+  <script>window.onerror = function (m, s, l) { document.title = 'ERR: ' + m + '@' + l; };</script>
+</body>
+</html>

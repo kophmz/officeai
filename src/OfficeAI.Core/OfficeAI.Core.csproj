@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    与宿主无关的资产：提示词、指南、agent 循环、工具注册表、journal、技能、附件。
+    目标框架两个：
+      net472  —— Excel / Word 加载项（ADR-024 拍板运行时 .NET Framework 4.8）
+      net10.0 —— 让 OfficeAI.Tests 能直接引用它
+
+    **为什么必须多目标**：在此之前 Core 只有 net472，测试项目（net10.0-windows）引不了，
+    于是 228 个 C# 测试全部指向 OfficeAI.Bridge 里那份**没人跑的副本**。
+    2026-11-09 就撞上过：改 Core 的提示词 → 测试全绿 → 线上一个字没变。
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>OfficeAI.Core</RootNamespace>
+    <AssemblyName>OfficeAI.Core</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 操作指南：系统提示词只放目录，正文按需 load_guide 取。用户可用 users/guides/*.md 覆盖同名文件。 -->
+    <EmbeddedResource Include="Guides\*.md" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <!-- ChatClient 用 HttpClient 打 /chat/completions，net472 需显式引用框架里的 System.Net.Http。 -->
+    <Reference Include="System.Net.Http" />
+    <!-- BrandIcon 给两个加载项的 Ribbon 画图标：GDI+ 出位图，AxHost 转 IPictureDisp。 -->
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- System.Text.Json 10.0.9 两个目标都覆盖（net462+），不需要 Newtonsoft。 -->
+    <PackageReference Include="System.Text.Json" Version="10.0.9" />
+    <!-- 契约层已多目标 net10.0 + net472，JSON 配置回到唯一来源。 -->
+    <ProjectReference Include="..\OfficeAI.Contracts\OfficeAI.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

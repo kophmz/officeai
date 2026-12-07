@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OfficeAI.Contracts/OfficeAI.Contracts.csproj" />
+    <Project Path="src/OfficeAI.Core/OfficeAI.Core.csproj" />
+    <Project Path="src/OfficeAI.ExcelAddIn/OfficeAI.ExcelAddIn.csproj" />
+    <Project Path="src/OfficeAI.WordAddIn/OfficeAI.WordAddIn.csproj" />
+    <Project Path="src/OfficeAI.Cli/OfficeAI.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OfficeAI.Tests/OfficeAI.Tests.csproj" />
+  </Folder>
+</Solution>

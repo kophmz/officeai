@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    P1 骨架：Excel 进程内加载项（ADR-024 已批准，运行时 net472）。
+    只引用 Core + Contracts 的 net472 目标，不引用 Bridge —— Bridge 即将下线。
+    开发期用未 packed 的 xll（依赖 dll 与 xll 同目录），单文件打包留到 P6。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>OfficeAI.ExcelAddIn</RootNamespace>
+    <AssemblyName>OfficeAI.ExcelAddIn</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <!-- ChatClient 的 HttpClient + SelectionTools 的动态 COM 调用 -->
+    <Reference Include="System.Net.Http" />
+    <Reference Include="Microsoft.CSharp" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="ExcelDna.AddIn" Version="1.9.0" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3351.48" />
+    <PackageReference Include="System.Text.Json" Version="10.0.9" />
+    <ProjectReference Include="..\OfficeAI.Core\OfficeAI.Core.csproj" />
+    <ProjectReference Include="..\OfficeAI.Contracts\OfficeAI.Contracts.csproj" />
+  </ItemGroup>
+
+  <!-- 页面资源随构建输出到 xll 同目录；正式版（P1 后段）改成嵌入资源释放到 %LOCALAPPDATA%。 -->
+  <ItemGroup>
+    <Content Include="web\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

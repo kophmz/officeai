@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Word 进程内加载项（ADR-024 决策 1：Word 用纯 COM，没有 Excel-DNA 的等价物）。
+
+    宿主层只有三件事：IDTExtensibility2 拿 Application、ICustomTaskPaneConsumer 拿 CTPFactory、
+    CTP 里塞 WebView2 面板。**工具、提示词、agent 循环全部复用 Core**——
+    与 Excel 唯一的差别是"怎么执行工具"（COM 而不是 Excel-DNA）和"现场信息是什么"（段落而不是单元格）。
+
+    注册：CLSID 必须落 HKLM（ADR-027 实测 HKCU 走不通），见 install.ps1。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>OfficeAI.WordAddIn</RootNamespace>
+    <AssemblyName>OfficeAI.WordAddIn</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- regasm 写进 CodeBase 的是绝对路径；这一版只给本机自用，不分发 -->
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Version>0.1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="Microsoft.CSharp" />
+
+    <!-- Office PIA 从本机 GAC 引用：Word 已装，省掉 NuGet 版 PIA 的分发体积（与探针同一口径） -->
+    <Reference Include="Extensibility">
+      <HintPath>C:\Windows\assembly\GAC\Extensibility\7.0.3300.0__b03f5f7f11d50a3a\Extensibility.dll</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="office">
+      <HintPath>C:\Windows\assembly\GAC_MSIL\office\15.0.0.0__71e9bce111e9429c\office.dll</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+    <Reference Include="Microsoft.Office.Interop.Word">
+      <HintPath>C:\Windows\assembly\GAC_MSIL\Microsoft.Office.Interop.Word\15.0.0.0__71e9bce111e9429c\Microsoft.Office.Interop.Word.dll</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+    </Reference>
+
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3351.48" />
+    <PackageReference Include="System.Text.Json" Version="10.0.9" />
+
+    <ProjectReference Include="..\OfficeAI.Core\OfficeAI.Core.csproj" />
+    <ProjectReference Include="..\OfficeAI.Contracts\OfficeAI.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 页面只有一份（Excel 那份）：app.html/app.js 与宿主无关，工具清单由 host 决定。
+         这里用 Link 引用，不复制源码——改一处两边都变。 -->
+    <Content Include="..\OfficeAI.ExcelAddIn\web\**\*"
+             Link="web\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

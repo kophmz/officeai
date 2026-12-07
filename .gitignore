@@ -1,0 +1,33 @@
+# 个人数据：模型配置（含明文 API Key）、对话记忆、journal、附件、导出
+/users/
+
+# 第三方参考源码（不是本项目代码）
+/ref/
+
+# 本地工作区数据：记忆、备份、日志
+/.workbuddy/
+
+# 运行时日志与验收截图
+/logs/
+
+# 构建产物
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+.vs/
+
+# 不公开的文档（对第三方产品的拆解与对标记录、本地移植记录）
+/docs/genoffice-ai-助手-拆解与移植方案.md
+/docs/officeai-benchmark-genoffice-r2.md
+/docs/officeai-comext-rebuild.md
+/docs/officeai-skill-template.md
+
+# 取证脚本的输出（跑一次会带出本机临时路径）
+probe/*/out/*.json
+
+# 遗留备份
+*.bak
+
+# Office 生成的临时文件
+~$*

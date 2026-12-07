@@ -1,0 +1,709 @@
+<!-- 无头截图用的壳页：脚本与样式直接指向 src/OfficeAI.ExcelAddIn/web/（不拷贝，避免过期）。
+     场景由 location.hash 选，见 fake.js；用法见 .workbuddy/memory/chapters/08-ops.md §8.6。 -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OfficeAI</title>
+  <link rel="stylesheet" href="../../../src/OfficeAI.ExcelAddIn/web/app.css" />
+</head>
+<body class="theme-light">
+  <!-- 顶部条：左边牌子，右边三颗按钮（移到另一侧 / 新对话 / 收起）。
+       面板头三颗按钮，位置、尺寸、间距统一。 -->
+  <header class="panel-head">
+    <span class="panel-title">
+      <span class="panel-mark" aria-hidden="true"></span>OfficeAI
+    </span>
+    <div class="panel-actions">
+      <button id="btn-move-side" class="ai-header-btn" title="移到左侧" aria-label="移到左侧">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+             stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1" />
+          <path d="M11.5 2.5v11M4 8h5M7 5.8 9.2 8 7 10.2" />
+        </svg>
+      </button>
+      <button id="btn-new-chat" class="ai-header-btn hidden" title="新对话" aria-label="新对话">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+             stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M13.5 7.2v-3A1.7 1.7 0 0 0 11.8 2.5H4.2a1.7 1.7 0 0 0-1.7 1.7v6.1a1.7 1.7 0 0 0 1.7 1.7h1.1v2l2.6-2h1.3" />
+          <path d="M12.2 9.4v4M10.2 11.4h4" />
+        </svg>
+      </button>
+      <button id="btn-collapse" class="ai-header-btn" title="收起 AI 面板" aria-label="收起 AI 面板">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+             stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="13" height="11" rx="1" />
+          <path d="M5.5 2.5v11" />
+          <path d="M12.5 8H8.1M9.8 5.9 7.7 8l2.1 2.1" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="messages" class="messages"></main>
+
+  <!-- 模型与接口。字段规格沿用原版：标签在上、控件 32 高灰底、头身脚三段 -->
+  <div id="model-modal" class="modal hidden">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-card cfg" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+
+      <div class="cfg-head">
+        <div class="cfg-titles">
+          <div class="cfg-title" id="modal-title">模型与接口</div>
+          <div class="cfg-note">保存后立即生效，下一句话就走这家</div>
+        </div>
+        <button id="btn-close-modal" class="cfg-x" title="关闭">✕</button>
+      </div>
+
+      <div class="cfg-body">
+        <div class="wb-field">
+          <div class="wb-lbl">
+            <span>供应商</span>
+            <a class="wb-lnk" id="cfg-doc" href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">文档 ↗</a>
+          </div>
+          <select id="cfg-supplier" class="wb-ctl"></select>
+          <div class="wb-hint" id="cfg-sup-note"></div>
+        </div>
+
+        <div class="wb-field">
+          <div class="wb-lbl"><span>API Key</span><span class="wb-sub" id="cfg-key-hint"></span></div>
+          <div class="wb-keyrow">
+            <input id="cfg-key" class="wb-ctl" type="password" spellcheck="false" autocomplete="off" placeholder="sk-…" />
+            <button id="btn-test-conn" class="wb-btn" type="button">测试</button>
+          </div>
+        </div>
+
+        <div class="wb-field">
+          <div class="wb-lbl"><span>模型</span><span class="wb-sub" id="cfg-model-hint"></span></div>
+          <div class="combo">
+            <input id="cfg-model" class="wb-ctl" spellcheck="false" autocomplete="off" placeholder="选完供应商会自动列出" />
+            <button class="combo-btn" type="button" tabindex="-1" aria-label="展开模型列表">▾</button>
+            <div class="combo-panel" id="cfg-model-panel"></div>
+          </div>
+        </div>
+
+        <div class="wb-field">
+          <div class="wb-lbl"><span>Base URL</span><span class="wb-sub" id="cfg-base-hint"></span></div>
+          <input id="cfg-base" class="wb-ctl" spellcheck="false" placeholder="https://…/v1" />
+        </div>
+
+        <div class="wb-field">
+          <div class="wb-lbl"><span>单次输出上限</span><span class="wb-sub">tokens</span></div>
+          <input id="cfg-max" class="wb-ctl" type="number" min="256" max="393216" step="256" placeholder="8192" />
+          <div class="wb-hint">已关闭思考模式。推理模型的思维链也计入这里，低于 4096 会出现「正文为空」。</div>
+        </div>
+
+        <details class="cfg-more">
+          <summary>高级：额外请求参数</summary>
+          <textarea id="cfg-extra" rows="2" spellcheck="false" placeholder="留空即用默认（已关闭思考模式）"></textarea>
+          <div class="wb-hint">
+            厂商私有开关原样并入请求体。想开思考模式填
+            <code>{"thinking":{"type":"enabled"}}</code>；换千问时用 <code>{"enable_thinking":false}</code>。
+          </div>
+        </details>
+
+        <div class="wb-hint cfg-status" id="cfg-status"></div>
+      </div>
+
+      <div class="cfg-foot">
+        <div class="wb-hint" id="cfg-file"></div>
+        <div class="cfg-actions">
+          <button id="btn-cancel-cfg" class="wb-btn wb-btn--flat" type="button">取消</button>
+          <button id="btn-save-cfg" class="primary" type="button">保存</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 进度行已取消："处理中 / 思考中"都在消息气泡里，
+       底部再放一条只会重复说明同一件事（而且会抢走输入卡的注意力）。 -->
+
+  <footer class="composer">
+    <nav id="menu" class="menu hidden">
+      <div id="menu-info" class="menu-info">连接中…</div>
+      <button id="btn-open-model" class="menu-item">模型与接口</button>
+      <button id="btn-clear-log" class="menu-item">清空对话</button>
+      <!-- 与 src/OfficeAI.ExcelAddIn/web/app.html 同一份结构（ADR-064） -->
+      <button id="btn-auto-open" class="menu-item menu-item--sub"
+              title="关：打开 Office 时不弹面板，点 Ribbon「打开面板」随时叫出来">
+        <span>打开 Office 时自动显示面板</span><span id="auto-open-state" class="menu-state">关</span>
+      </button>
+    </nav>
+
+    <div id="revision-bar" class="ai-revision-bar hidden"></div>
+
+    <div class="composer-card">
+      <div id="composer-header" class="ai-composer-header hidden"></div>
+      <textarea id="intent" rows="1" placeholder="让 AI 分析或修改这个工作簿…"
+                title="Enter 发送 · Shift+Enter 换行"></textarea>
+      <div class="composer-bar">
+        <button id="btn-model" class="chip" title="选择模型">
+          <span id="model-name">…</span><span class="caret">▾</span>
+        </button>
+        <!-- 会话累计用量：只在供应商真的报了 token 时显示（不报就不占位，也不显示 0） -->
+        <span id="session-usage" class="ai-usage-chip hidden" title="本次会话累计用量"></span>
+        <button id="btn-plus" class="menu-btn" title="添加文件 / 技能">＋</button>
+        <button id="btn-rev-track" class="rev-switch hidden" type="button">
+          <span class="rev-dot"></span><span id="rev-track-label">修订：关</span>
+        </button>
+        <button id="btn-menu" class="menu-btn" title="更多"><span id="status-dot" class="dot"></span>⋯</button>
+        <span class="spacer"></span>
+        <button id="btn-send" class="send" title="发送（Enter）">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 「＋」菜单：添加文件 / 技能。技能从父项右侧展开（「技能 ›」） -->
+    <nav id="plus-menu" class="menu hidden">
+      <button id="btn-add-file" class="menu-item">添加文件</button>
+      <div class="menu-sub">
+        <button id="btn-skills" class="menu-item menu-item--sub">
+          <span>技能</span><span class="caret">›</span>
+        </button>
+        <div id="skill-panel" class="sub-panel hidden"></div>
+      </div>
+    </nav>
+
+    <input id="skill-input" type="file" multiple hidden accept=".md,.markdown,.txt" />
+
+    <input id="file-input" type="file" multiple hidden
+           accept=".csv,.tsv,.txt,.md,.json,.log,.xml,.html,.yaml,.yml" />
+
+    <div id="model-pop" class="model-pop hidden">
+      <div class="pop-title" id="model-vendor">模型</div>
+      <div id="model-list" class="pop-list"></div>
+      <button id="btn-manage-models" class="menu-item">管理模型</button>
+    </div>
+  </footer>
+
+  <script src="fake.js"></script>
+  <script src="../../../src/OfficeAI.ExcelAddIn/web/render.js"></script>
+  <script src="../../../src/OfficeAI.ExcelAddIn/web/app.js"></script>
+  <script>
+    /* 假宿主的 history/host_hello 是异步回的，先等它们落定再点发送——
+       否则 history 会把刚发出的气泡整段重建掉（真实宿主里人打字没这么快）。 */
+    window.onerror = function (m, src, line) { document.title = 'ERR: ' + m + ' @' + (src || '').split('/').pop() + ':' + line; };
+
+    setTimeout(function () {
+      // 队列场景自己驱动发送，别先发一句普通提问把气泡弄脏
+      if (location.hash.indexOf('#queue-') === 0) return;
+      // 修订场景同理：只验汇总条与开关，不要一条聊天记录占位置
+      if (location.hash.indexOf('#revisions-') === 0) return;
+      // 停靠场景只看顶部两枚按钮，别发消息
+      if (location.hash.indexOf('#pane-') === 0) return;
+      // 历史场景只看回放出来的气泡，别再追加一句
+      if (location.hash === '#history-rollback' || location.hash === '#history-chips'
+          || location.hash === '#partial-adopt' || location.hash === '#partial-discard'
+          || location.hash === '#scope-presets') return;
+      document.getElementById('intent').value = '这张表一共有多少行？';
+      document.getElementById('btn-send').click();
+    }, 300);
+
+    /* ── 停靠（ADR-060/061）：两枚按钮的箭头方向 + 宿主说自己不能换侧时不摆按钮 ──
+       判据只读 DOM 事实（title / flipped / hidden / 提示条数），不看截图像素：
+        · 面板在右：移到另一侧=箭头向左（flipped），收起=箭头向右（flipped）
+        · 面板在左：两者都不翻 → 移到右侧(右箭头) + 收起(左箭头)
+        · 握手 pane_side_movable=false（兜底，两个宿主实测都支持）：按钮藏掉、无提示
+        · 设了却被静默忽略的宿主点一次：按钮藏掉、提示恰好 1 条（不随轮流状态刷屏） */
+    function sideState() {
+      var mv = document.getElementById('btn-move-side');
+      var cl = document.getElementById('btn-collapse');
+      return 'title=' + JSON.stringify(mv.title)
+        + ' moveFlipped=' + mv.classList.contains('flipped')
+        + ' moveHidden=' + mv.classList.contains('hidden')
+        + ' collapseFlipped=' + cl.classList.contains('flipped')
+        + ' warns=' + document.querySelectorAll('.meta.warn').length;
+    }
+
+    if (location.hash === '#pane-right' || location.hash === '#pane-left') {
+      setTimeout(function () {
+        document.title = location.hash.slice(1) + ': ' + sideState();
+      }, 600);
+    }
+
+    if (location.hash === '#pane-nomove-host') {
+      setTimeout(function () {
+        document.title = 'pane-nomove-host: ' + sideState();
+      }, 600);
+    }
+
+    if (location.hash === '#pane-unsupported') {
+      setTimeout(function () {
+        var mv = document.getElementById('btn-move-side');
+        mv.click();
+        setTimeout(function () {
+          document.title = 'pane-unsupported: ' + sideState();
+        }, 400);
+      }, 600);
+    }
+
+    /* ── 启动行为开关（ADR-064）──
+       · auto-open-off：握手 auto_open=false → 菜单里显示「关」
+       · auto-open-on ：握手 auto_open=true  → 显示「开」
+       · auto-open-toggle：点一下 → 发 pane_auto_open → 回包后文字变「开」
+       · auto-open-fail：宿主写不进去（回包还是旧值）→ 文字**不许**变
+       判据读 DOM 文本与上行消息，不看截图。 */
+    function autoOpenState() {
+      var el = document.getElementById('auto-open-state');
+      var btn = document.getElementById('btn-auto-open');
+      var sent = (window.__upMsg || []).filter(function (m) { return m.type === 'pane_auto_open'; });
+      return 'state=' + JSON.stringify(el && el.textContent)
+        + ' menuOpen=' + !document.getElementById('menu').classList.contains('hidden')
+        + ' sent=' + sent.length
+        + ' lastOn=' + (sent.length ? JSON.stringify(sent[sent.length - 1].on) : 'null')
+        + ' title=' + JSON.stringify(btn && btn.title);
+    }
+
+    if (location.hash === '#auto-open-off' || location.hash === '#auto-open-on') {
+      setTimeout(function () {
+        document.getElementById('btn-menu').click();
+        setTimeout(function () {
+          document.title = location.hash.slice(1) + ': ' + autoOpenState();
+        }, 150);
+      }, 600);
+    }
+
+    if (location.hash === '#auto-open-toggle' || location.hash === '#auto-open-fail') {
+      setTimeout(function () {
+        document.getElementById('btn-menu').click();
+        setTimeout(function () {
+          document.getElementById('btn-auto-open').click();
+          setTimeout(function () {
+            document.title = location.hash.slice(1) + ': ' + autoOpenState();
+          }, 300);
+        }, 150);
+      }, 600);
+    }
+
+    /* #retry：失败后点「重试」，再断言"真的重发了、没重复气泡、标记已摘" */
+    if (location.hash === '#retry') {
+      setTimeout(function () {
+        var mark = document.querySelector('.ai-undelivered');
+        var btn = mark && mark.querySelector('.ai-retry-btn');
+        if (btn) btn.click();
+        setTimeout(function () {
+          var md = document.querySelector('.msg.assistant:not(.error) .md');
+          document.title = 'retry: users=' + document.querySelectorAll('.msg.user').length +
+            ' marks=' + document.querySelectorAll('.ai-undelivered').length +
+            ' up=' + (window.__up || []).join('+') +
+            ' text=' + JSON.stringify(md && md.textContent);
+        }, 900);
+      }, 1200);
+    }
+
+    /* #undo-refused：撤销被宿主拒了 → 按钮放回去、文案要带原因（不能只说"没成功"）。 */
+    if (location.hash === '#undo-refused') {
+      setTimeout(function () {
+        var box = document.querySelector('.ai-auto-applied');
+        var btn = box && box.querySelector('.ai-undo-btn');
+        if (btn) btn.click();
+        setTimeout(function () {
+          var after = document.querySelector('.ai-auto-applied');
+          var label = after && after.querySelector('.ai-auto-applied-text');
+          var back = after && after.querySelector('.ai-undo-btn');
+          document.title = 'undo-refused: text=' + JSON.stringify(label && label.textContent) +
+            ' title=' + JSON.stringify(label && label.title) +
+            ' btnBack=' + !!back + ' btnDisabled=' + (back && back.disabled) +
+            ' undoneClass=' + (after && after.classList.contains('undone'));
+        }, 900);
+      }, 1200);
+    }
+
+    /* 发送中（300ms 发、500ms 回）：chip 必须锁定，× 收起来。 */
+    setTimeout(function () {
+      window.__lockedWhileBusy = !!document.querySelector('.ai-scope-hint.is-locked') &&
+        !document.querySelector('.ai-scope-clear');
+    }, 380);
+
+    /* #applied：这一轮落了盘 → 挂「已应用 N 项修改 [撤销]」；点撤销要真的发出 undo、
+       回包后条变「已撤销」、按钮消失。断言写进 title，一眼能看出哪一步没走通。 */
+    if (location.hash === '#applied') {
+      setTimeout(function () {
+        var box = document.querySelector('.ai-auto-applied');
+        var before = box ? box.textContent : '(没有 autoApplied 条)';
+        var btn = box && box.querySelector('.ai-undo-btn');
+        if (btn) btn.click();
+        setTimeout(function () {
+          var after = document.querySelector('.ai-auto-applied');
+          document.title = 'applied: before=' + JSON.stringify(before) +
+            ' after=' + JSON.stringify(after && after.textContent) +
+            ' undoneClass=' + (after && after.classList.contains('undone')) +
+            ' btnLeft=' + document.querySelectorAll('.ai-undo-btn').length +
+            ' up=' + (window.__up || []).join('+');
+        }, 900);
+      }, 1200);
+    }
+    /* ── ADR-051：选区 chip / 附件 chip 的场景断言（都写进 document.title） ── */
+    var cs = location.hash.slice(1);
+    function chipText() {
+      var h = document.querySelector('.ai-scope-hint');
+      var l = h && h.querySelector('.ai-scope-label');
+      return l ? l.textContent : '';
+    }
+    function upNow() { return (window.__up || []).join('+'); }
+
+    if (cs === 'scope-excel' || cs === 'scope-column') {
+      setTimeout(function () {
+        var hint = document.querySelector('.ai-scope-hint');
+        var quote = document.querySelector('.ai-msg-scope-label');
+        var before = chipText();
+        var tip = hint && hint.title;
+        var clear = hint && hint.querySelector('.ai-scope-clear');
+        if (clear) clear.click();
+        setTimeout(function () {
+          document.title = cs + ': text=' + JSON.stringify(before) +
+            ' tip=' + JSON.stringify(tip) +
+            ' quote=' + JSON.stringify(quote && quote.textContent) +
+            ' afterDismiss=' + JSON.stringify(chipText()) +
+            ' headerHidden=' + document.getElementById('composer-header').classList.contains('hidden') +
+            ' locked=' + !!window.__lockedWhileBusy +
+            ' up=' + upNow();
+        }, 300);
+      }, 800);
+    }
+
+    if (cs === 'scope-word') {
+      setTimeout(function () {
+        var label = document.querySelector('.ai-scope-label');
+        window.__wordWords = label && label.textContent;
+        if (label) label.click();                       // 800ms：点开 400 字预览
+        setTimeout(function () {
+          var preview = document.querySelector('.ai-scope-preview');
+          window.__previewLen = preview ? preview.textContent.length : -1;
+          window.__ellipsis = !!(preview && preview.textContent.slice(-1) === '…');
+          var clear = document.querySelector('.ai-scope-clear');
+          if (clear) clear.click();                     // 1050ms：× 折叠光标
+          setTimeout(function () {
+            document.title = 'scope-word: text=' + JSON.stringify(window.__wordWords) +
+              ' previewLen=' + window.__previewLen +
+              ' ellipsis=' + window.__ellipsis +
+              ' quote=' + JSON.stringify(document.querySelector('.ai-msg-scope-label') &&
+                document.querySelector('.ai-msg-scope-label').textContent) +
+              ' after=' + JSON.stringify(chipText()) +
+              ' clearSent=' + (upNow().indexOf('selection_clear') >= 0) +
+              ' locked=' + !!window.__lockedWhileBusy;
+          }, 300);
+        }, 250);
+      }, 800);
+    }
+
+    if (cs === 'attachments') {
+      setTimeout(function () {
+        var before = document.querySelectorAll('.ai-attachment').length;
+        var echo = document.querySelectorAll('.ai-msg-attachment').length;
+        var x = document.querySelector('.ai-attachment-remove');
+        if (x) x.click();
+        setTimeout(function () {
+          var names = Array.prototype.map.call(
+            document.querySelectorAll('.ai-attachments .ai-attachment-name'),
+            function (n) { return n.textContent; }).join(',');
+          document.title = 'attachments: before=' + before +
+            ' afterRemove=' + document.querySelectorAll('.ai-attachment').length +
+            ' echo=' + echo + ' names=' + JSON.stringify(names) +
+            ' removeSent=' + (upNow().indexOf('attach_remove') >= 0);
+        }, 300);
+      }, 800);
+    }
+
+    /* ── ADR-052：编辑队列卡片的 DOM 断言（截图 + title 双保险） ── */
+    if (cs === 'queue-word') {
+      setTimeout(function () {
+        var card = document.querySelector('.ai-queue');
+        var title = card && card.querySelector('.ai-queue-title');
+        var send = card && card.querySelector('.ai-queue-send');
+        var dead = card && card.querySelector('.ai-queue-item.is-dead .ai-queue-quote');
+        var rows = card ? card.querySelectorAll('.ai-queue-item').length : 0;
+        var jump = card && card.querySelector('.ai-queue-jump');
+        if (jump) jump.click();                     // 跳回原文
+        var remove = card && card.querySelector('.ai-queue-remove');
+        if (remove) remove.click();                 // 删一条，看会不会连坐
+        setTimeout(function () {
+          document.title = 'queue-word: title=' + JSON.stringify(title && title.textContent) +
+            ' send=' + JSON.stringify(send && send.textContent) +
+            ' dead=' + JSON.stringify(dead && dead.textContent) +
+            ' rows=' + rows +
+            ' afterRemove=' + document.querySelectorAll('.ai-queue-item').length +
+            ' up=' + upNow();
+        }, 250);
+      }, 800);
+    }
+
+    if (cs === 'queue-add') {
+      setTimeout(function () {
+        var add = document.querySelector('.ai-scope-add');
+        if (add) add.click();                       // 从选区 chip 就地展开输入框
+        setTimeout(function () {
+          var inp = document.querySelector('.ai-queue-add-input');
+          if (inp) inp.value = '把这段改成过去时';
+          var ok = document.querySelector('.ai-queue-add-ok');
+          if (ok) ok.click();
+          setTimeout(function () {
+            var inst = document.querySelector('.ai-queue-instruction');
+            document.title = 'queue-add: rows=' + document.querySelectorAll('.ai-queue-item').length +
+              ' instruction=' + JSON.stringify(inst && inst.value) +
+              ' addInputGone=' + (document.querySelectorAll('.ai-queue-add-input').length === 0) +
+              ' addSent=' + (upNow().indexOf('queue_add') >= 0) +
+              ' up=' + upNow();
+          }, 250);
+        }, 120);
+      }, 800);
+    }
+
+    if (cs === 'queue-collapsed') {
+      setTimeout(function () {
+        var card = document.querySelector('.ai-queue');
+        var collapsed = !!(card && card.classList.contains('is-collapsed'));
+        var rows = document.querySelectorAll('.ai-queue-item').length;
+        var hint = document.querySelector('.ai-queue-collapsed');
+        var toggle = document.querySelector('.ai-queue-toggle');
+        if (toggle) toggle.click();                 // 手动展开
+        setTimeout(function () {
+          document.title = 'queue-collapsed: collapsed=' + collapsed +
+            ' rowsWhenCollapsed=' + rows +
+            ' hint=' + JSON.stringify(hint && hint.textContent) +
+            ' rowsAfterExpand=' + document.querySelectorAll('.ai-queue-item').length +
+            ' up=' + upNow();
+        }, 200);
+      }, 800);
+    }
+
+    if (cs === 'queue-send') {
+      setTimeout(function () {
+        var send = document.querySelector('.ai-queue-send');
+        if (send) send.click();                      // 一次合并发送
+        setTimeout(function () {
+          // 用户气泡是 .bubble 里的纯文本（renderText 不套 .md，那是 AI 气泡的结构）
+          var body = document.querySelector('.msg.user .bubble');
+          document.title = 'queue-send: users=' + document.querySelectorAll('.msg.user').length +
+            ' echo=' + document.querySelectorAll('.ai-msg-queue-list li').length +
+            ' text=' + JSON.stringify(body && body.textContent) +
+            ' cardLeft=' + document.querySelectorAll('.ai-queue').length +
+            ' queueSends=' + upNow().split('+').filter(function (x) { return x === 'queue_send'; }).length +
+            ' chats=' + upNow().split('+').filter(function (x) { return x === 'chat'; }).length +
+            ' up=' + upNow();
+        }, 900);
+      }, 800);
+    }
+
+    /* ADR-054：普通发送把「发出那一刻」的选区快照交给宿主，
+       历史重开才有得回显。只验上行消息的形状，不看截图上有没有 chip。 */
+    if (cs === 'meta-send') {
+      setTimeout(function () {
+        var m = window.__lastChat || {};
+        var meta = m.meta || {};
+        document.title = 'meta-send: chatSent=' + (upNow().split('+').indexOf('chat') >= 0) +
+          ' hasMeta=' + !!m.meta +
+          ' scope=' + JSON.stringify(meta.scope && meta.scope.a1) +
+          ' keys=' + Object.keys(meta).sort().join(',');
+      }, 700);
+    }
+
+    /* 选区预设：预设按钮按当前选区发一条 chat，文本就是预设指令。 */
+    if (cs === 'scope-presets') {
+      setTimeout(function () {
+        var btns = document.querySelectorAll('.ai-scope-preset');
+        var first = btns[0];
+        if (first) first.click();
+        setTimeout(function () {
+          var sent = window.__lastChat || {};
+          document.title = 'scope-presets: btns=' + btns.length +
+            ' text=' + JSON.stringify(sent.text) +
+            ' hasMeta=' + !!sent.meta;
+        }, 150);
+      }, 600);
+    }
+
+    /* 部分采用 / 放弃：截断 + 已有写批才弹卡片。
+       采用 = 收卡片且不发 undo；放弃 = 收卡片且真发 undo（不经模型）。 */
+    if (cs === 'partial-adopt' || cs === 'partial-discard') {
+      setTimeout(function () {
+        var card = document.getElementById('partial-card');
+        var hint = card && card.querySelector('.ai-queue-hint');
+        var btns = card ? card.querySelectorAll('.ai-partial-btn').length : -1;
+        var btn = card && card.querySelector(
+          cs === 'partial-adopt' ? '.ai-partial-btn.is-primary' : '.ai-partial-btn:not(.is-primary)');
+        if (btn) btn.click();
+        setTimeout(function () {
+          document.title = cs + ': hint=' + JSON.stringify(hint && hint.textContent) +
+            ' btns=' + btns +
+            ' cardLeft=' + document.querySelectorAll('#partial-card').length +
+            ' undoSent=' + (upNow().split('+').indexOf('undo') >= 0);
+        }, 120);
+      }, 600);
+    }
+
+    /* ── ADR-054：消息工具栏（复制 / 重新生成 / 回滚） ──
+       三个场景共用前半段：先看按钮个数，再按场景点。 */
+    if (cs === 'toolbar' || cs === 'toolbar-rollback' || cs === 'rollback-stale') {
+      setTimeout(function () {
+        var bar = document.querySelector('.msg.assistant .ai-msg-toolbar');
+        var btns = bar ? bar.querySelectorAll('.ai-msg-tool-btn').length : -1;
+        var rb = bar && bar.querySelector('.ai-rollback-btn');
+
+        if (cs === 'toolbar') {
+          // 没有回退点：只有复制 + 重新生成，回滚不许出现（点了也退不动）
+          document.title = 'toolbar: copyRegen=' + btns + ' rollback=' + !!rb;
+          return;
+        }
+
+        if (rb) rb.click();
+
+        setTimeout(function () {
+          var after = document.querySelector('.msg.assistant .ai-rollback-btn');
+          var label = after && after.querySelector('.ai-rollback-label');
+          var note = document.querySelector('.meta.warn');
+          document.title = cs + ': icons=' + btns +
+            ' rollbackBtn=' + (document.querySelectorAll('.msg.assistant .ai-rollback-btn').length) +
+            ' label=' + JSON.stringify(label && label.textContent) +
+            ' done=' + !!(after && after.classList.contains('is-done')) +
+            ' disabled=' + !!(after && after.disabled) +
+            ' note=' + JSON.stringify(note && note.textContent) +
+            ' rollbackSent=' + (upNow().split('+').indexOf('rollback') >= 0);
+        }, 600);
+      }, 700);
+    }
+
+    /* 历史气泡的选区 / 附件 / 队列只读回显（ADR-054）：
+       三块都要出现，且只能挂在 user 气泡上（助手气泡挂了就是拿界面事实冒充答复）。 */
+    if (cs === 'history-chips') {
+      setTimeout(function () {
+        var users = document.querySelectorAll('.msg.user').length;
+        var scope = document.querySelectorAll('.msg.user .ai-msg-scope').length;
+        var atts = document.querySelectorAll('.msg.user .ai-msg-attachment').length;
+        var queue = document.querySelectorAll('.msg.user .ai-msg-queue li').length;
+        var onAssistant = document.querySelectorAll(
+          '.msg.assistant .ai-msg-scope, .msg.assistant .ai-msg-attachment, .msg.assistant .ai-msg-queue').length;
+        var label = document.querySelector('.msg.user .ai-msg-scope-label');
+        var para = document.querySelector('.msg.user .ai-msg-queue-para');
+        document.title = 'history-chips: users=' + users + ' scope=' + scope + ' atts=' + atts +
+          ' queue=' + queue + ' onAssistant=' + onAssistant +
+          ' label=' + JSON.stringify(label && label.textContent) +
+          ' para=' + JSON.stringify(para && para.textContent);
+      }, 800);
+    }
+
+    /* 历史气泡：只挂复制与回滚；「重新生成」不挂（那条多半不是最后一条） */
+    if (cs === 'history-rollback') {
+      setTimeout(function () {
+        var wraps = document.querySelectorAll('.msg.assistant').length;
+        var bars = document.querySelectorAll('.msg.assistant .ai-msg-toolbar').length;
+        var copy = document.querySelectorAll('.msg.assistant .ai-msg-toolbar .ai-msg-tool-btn').length;
+        var rb = document.querySelectorAll('.msg.assistant .ai-rollback-btn').length;
+        document.title = 'history-rollback: assistant=' + wraps +
+          ' bars=' + bars + ' copyBtns=' + copy + ' rollback=' + rb;
+      }, 800);
+    }
+
+    /* ── ADR-053：修订开关 + 汇总条（截图 + title 双保险） ──
+       三个场景共用前半段：先把「收起态」的形状拍下来，再按场景继续点。 */
+    if (cs === 'revisions-on' || cs === 'revisions-list' || cs === 'revisions-stale'
+        || cs === 'revisions-nopara') {
+      setTimeout(function () {
+        var bar = document.getElementById('revision-bar');
+        var title = bar && bar.querySelector('.ai-rev-title');
+        var sw = document.getElementById('btn-rev-track');
+        var swText = document.getElementById('rev-track-label');
+        var first = {
+          title: title && title.textContent,
+          rows: bar ? bar.querySelectorAll('.ai-rev-row').length : -1,
+          switchText: swText && swText.textContent,
+          switchOn: !!(sw && sw.classList.contains('is-on')),
+          hidden: bar ? bar.classList.contains('hidden') : true
+        };
+
+        if (cs === 'revisions-on') {
+          document.title = 'revisions-on: title=' + JSON.stringify(first.title) +
+            ' rows=' + first.rows +
+            ' switch=' + JSON.stringify(first.switchText) +
+            ' switchOn=' + first.switchOn +
+            ' hidden=' + first.hidden +
+            ' trackSent=' + (upNow().indexOf('revisions_track') >= 0);
+          return;
+        }
+
+        var toggle = bar && bar.querySelector('.ai-rev-toggle');
+        if (toggle) toggle.click();                 // 展开逐条
+        setTimeout(function () {
+          var rows = document.querySelectorAll('.ai-rev-row');
+          var kinds = Array.prototype.map.call(rows, function (r) {
+            return r.className.replace('ai-rev-row is-', '');
+          }).join(',');
+          var para = rows.length ? rows[0].querySelector('.ai-rev-para').textContent : '';
+
+          /* 条数多时宿主不报段号（paragraph=0）：页面不许显示"第 0 段"，也不许留"段号未知"，
+             这一栏就该是空的——没把握就别给数字（ADR-056）。 */
+          if (cs === 'revisions-nopara') {
+            var paras = document.querySelectorAll('.ai-rev-para');
+            var allEmpty = paras.length > 0 && Array.prototype.every.call(paras, function (p) {
+              return p.textContent === '';
+            });
+            document.title = 'revisions-nopara: rows=' + rows.length +
+              ' paras=' + paras.length + ' allEmpty=' + allEmpty;
+            return;
+          }
+
+          /* 过期目标：宿主不照旧索引动手，回 stale + 最新列表，页面要把原因说出来 */
+          if (cs === 'revisions-stale') {
+            var act = rows[0] && rows[0].querySelector('.ai-rev-act');
+            if (act) act.click();
+            setTimeout(function () {
+              var note = document.querySelector('.messages .meta.err');
+              document.title = 'revisions-stale: rows=' + document.querySelectorAll('.ai-rev-row').length +
+                ' note=' + JSON.stringify(note && note.textContent) +
+                ' title=' + JSON.stringify(document.querySelector('.ai-rev-title') &&
+                  document.querySelector('.ai-rev-title').textContent) +
+                ' up=' + upNow();
+            }, 600);
+            return;
+          }
+
+          /* 正常单条接受：条数要跟着减，文案要跟着变 */
+          var accept = rows[0] && rows[0].querySelector('.ai-rev-act');
+          if (accept) accept.click();
+          setTimeout(function () {
+            document.title = 'revisions-list: rowsOpen=' + rows.length +
+              ' kinds=' + JSON.stringify(kinds) +
+              ' para=' + JSON.stringify(para) +
+              ' rowsAfter=' + document.querySelectorAll('.ai-rev-row').length +
+              ' titleAfter=' + JSON.stringify(document.querySelector('.ai-rev-title') &&
+                document.querySelector('.ai-rev-title').textContent) +
+              ' decideSent=' + (upNow().indexOf('revisions_decide') >= 0);
+          }, 600);
+        }, 220);
+      }, 800);
+    }
+
+    /* 修订多选：勾选 → 「接受选中」真发出 decide_many（不经模型）。 */
+    if (cs === 'revisions-many') {
+      setTimeout(function () {
+        // 汇总条默认是收起的，得先展开才有多选与批量按钮
+        var toggle = document.querySelector('.ai-rev-toggle');
+        if (toggle) toggle.click();
+        setTimeout(function () {
+          var checks = document.querySelectorAll('.ai-rev-check');
+          var btns = document.querySelectorAll('.ai-rev-bulk-btn');
+          var authorOptions = document.querySelectorAll('.ai-rev-author option').length;
+          if (checks[0]) checks[0].click();
+          setTimeout(function () {
+            var live = document.querySelectorAll('.ai-rev-bulk-btn');
+            if (live[0]) live[0].click();
+            setTimeout(function () {
+              document.title = 'revisions-many: checks=' + checks.length +
+                ' bulkBtns=' + btns.length +
+                ' authorOptions=' + authorOptions +
+                ' manySent=' + (upNow().split('+').indexOf('revisions_decide_many') >= 0);
+            }, 150);
+          }, 150);
+        }, 200);
+      }, 900);
+    }
+
+  </script>
+</body>
+</html>

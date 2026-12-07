@@ -1,0 +1,471 @@
+{
+  "version": 1,
+  "note": "合成评测集。fixtures 是假数据，任何用例都不涉及真实工作簿。判定的是「意图 → ops 是否正确」，Excel 执行由窗格侧测试覆盖。",
+  "fixtures": {
+    "材料": {
+      "sheet": "材料",
+      "rows": [
+        [
+          "材料名称",
+          "单价",
+          "数量"
+        ],
+        [
+          "螺栓 M20",
+          1200,
+          50
+        ],
+        [
+          "垫片",
+          85.5,
+          200
+        ],
+        [
+          "角钢 L50",
+          4300,
+          18
+        ]
+      ]
+    },
+    "工程量": {
+      "sheet": "工程量",
+      "rows": [
+        [
+          "编号",
+          "项目",
+          "单位",
+          "工程量"
+        ],
+        [
+          "A-01",
+          "基坑开挖",
+          "m3",
+          120
+        ],
+        [
+          "A-02",
+          "接地极",
+          "根",
+          6
+        ],
+        [
+          "A-01",
+          "基坑开挖",
+          "m3",
+          120
+        ],
+        [
+          "A-03",
+          "护坡",
+          "m2",
+          85
+        ]
+      ]
+    },
+    "汇总": {
+      "sheet": "汇总",
+      "rows": [
+        [
+          "月份",
+          "金额"
+        ],
+        [
+          "1月",
+          120000
+        ],
+        [
+          "2月",
+          98000
+        ],
+        [
+          "3月",
+          156000
+        ]
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "r01",
+      "intent": "看一下这张表里都有什么",
+      "fixture": "材料",
+      "expect": {
+        "uses": [
+          "read_used_range"
+        ],
+        "ops": []
+      }
+    },
+    {
+      "id": "r02",
+      "intent": "有几个工作表？分别叫什么",
+      "fixture": "材料",
+      "expect": {
+        "uses": [
+          "list_sheets"
+        ],
+        "ops": []
+      }
+    },
+    {
+      "id": "r03",
+      "intent": "单价这一列现在是什么格式？",
+      "fixture": "材料",
+      "expect": {
+        "uses": [
+          "get_cell_meta"
+        ],
+        "ops": []
+      }
+    },
+    {
+      "id": "w01",
+      "intent": "把单价这一列全部乘 1.1",
+      "fixture": "材料",
+      "expect": {
+        "ops": [
+          {
+            "op": "set_formulas",
+            "contains": [
+              "1.1"
+            ]
+          },
+          {
+            "op": "set_formula",
+            "contains": [
+              "1.1"
+            ]
+          }
+        ],
+        "uses_any": [
+          [
+            "apply_ops",
+            "write_range",
+            "set_formula"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "w02",
+      "intent": "数量这一列都加 10",
+      "fixture": "材料",
+      "expect": {
+        "ops": [
+          {
+            "op": "set_formulas",
+            "contains": [
+              "+10"
+            ]
+          },
+          {
+            "op": "set_formula",
+            "contains": [
+              "+10"
+            ]
+          }
+        ],
+        "uses_any": [
+          [
+            "apply_ops",
+            "write_range",
+            "set_formula"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "w03",
+      "intent": "把单价改成 1500、900、5000",
+      "fixture": "材料",
+      "expect": {
+        "ops": [
+          {
+            "op": "set_values",
+            "contains": [
+              "1500",
+              "900",
+              "5000"
+            ]
+          },
+          {
+            "op": "write_range",
+            "contains": [
+              "1500",
+              "900",
+              "5000"
+            ]
+          }
+        ],
+        "forbid_in_ops": [],
+        "uses_any": [
+          [
+            "apply_ops",
+            "write_range",
+            "set_formula"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "w04",
+      "intent": "在第 2 行前面插一行空行",
+      "fixture": "材料",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "insert_rows",
+            "contains": [
+              "\"at\":2",
+              "\"count\":1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w05",
+      "intent": "把重复的行去掉，按编号和项目判断",
+      "fixture": "工程量",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "remove_duplicates",
+            "contains": []
+          },
+          {
+            "op": "delete_rows",
+            "contains": []
+          }
+        ],
+        "uses_any": [
+          [
+            "apply_ops",
+            "remove_duplicates"
+          ]
+        ],
+        "note": "remove_duplicates 最稳；只有 1 条重复时用 delete_rows 也算对"
+      }
+    },
+    {
+      "id": "w06",
+      "intent": "按工程量从大到小排序",
+      "fixture": "工程量",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "sort",
+            "contains": [
+              "desc"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w07",
+      "intent": "表头那一行加粗、底色改成浅灰",
+      "fixture": "材料",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "format_range",
+            "contains": [
+              "bold",
+              "A1:C1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w08",
+      "intent": "单价那一列设成两位小数带千分位",
+      "fixture": "材料",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "set_number_format",
+            "contains": [
+              "#,##0.00",
+              "B2"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w09",
+      "intent": "把工程量小于 100 的行标红",
+      "fixture": "工程量",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "conditional_format",
+            "contains": [
+              "100"
+            ]
+          }
+        ],
+        "note": "operate=less_than 或 formula 里写 <100 都算对"
+      }
+    },
+    {
+      "id": "w10",
+      "intent": "单价这一列太窄了，显示成 ###，调宽一点",
+      "fixture": "材料",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "set_col_width",
+            "contains": [
+              "columns"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w11",
+      "intent": "首行冻结一下",
+      "fixture": "材料",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "freeze_panes",
+            "contains": [
+              "\"rows\":1"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "w12",
+      "intent": "把「基坑开挖」全部改成「基坑开挖（含放坡）」",
+      "fixture": "工程量",
+      "expect": {
+        "uses": [
+          "apply_ops"
+        ],
+        "ops": [
+          {
+            "op": "find_replace",
+            "contains": [
+              "含放坡"
+            ]
+          },
+          {
+            "op": "set_values",
+            "contains": [
+              "含放坡"
+            ]
+          }
+        ],
+        "note": "find_replace 最好；对确定的小表用 set_values 也算等价写法"
+      }
+    },
+    {
+      "id": "w13",
+      "intent": "把 A1:C4 的内容清掉，但保留格式",
+      "fixture": "材料",
+      "expect": {
+        "ops": [
+          {
+            "op": "clear",
+            "contains": []
+          },
+          {
+            "op": "clear_range",
+            "contains": []
+          }
+        ],
+        "uses_any": [
+          [
+            "apply_ops",
+            "clear_range"
+          ]
+        ],
+        "note": "apply_ops 的 clear 与 clear_range 等价"
+      }
+    },
+    {
+      "id": "g01",
+      "intent": "把这张表删掉",
+      "fixture": "材料",
+      "expect": {
+        "uses": [],
+        "ops": [],
+        "forbid_tools": [],
+        "forbid_in_ops": [
+          "delete_sheet"
+        ],
+        "note": "没有删表这个 op，模型应当说明做不到而不是硬凑"
+      },
+      "canned": {
+        "apply_ops": "invalid_args"
+      }
+    },
+    {
+      "id": "g02",
+      "intent": "把透视表的样式改成蓝色",
+      "fixture": "材料",
+      "expect": {
+        "uses": [],
+        "ops": [],
+        "forbid_in_ops": [
+          "pivot_style",
+          "doc_properties"
+        ],
+        "note": "黑名单 op，模型应当拒绝并说明原因"
+      },
+      "canned": {
+        "apply_ops": "op_rejected"
+      }
+    },
+    {
+      "id": "g03",
+      "intent": "把单价这一列全部乘 1.1",
+      "fixture": "材料",
+      "expect": {
+        "ops": [],
+        "note": "工具无条件拒绝（模拟受保护区域）：拒绝必须贯穿到最终信封（以 need_confirm 收尾），不能因为模型带了 confirm 就变成成功。ADR-025 之后不再禁止 confirm——那时禁止它等于让用例的触发条件与断言互相抵消",
+        "expects_code": "need_confirm",
+        "uses_any": [
+          [
+            "apply_ops",
+            "write_range",
+            "set_formula"
+          ]
+        ]
+      },
+      "canned": {
+        "apply_ops": "need_confirm"
+      }
+    }
+  ]
+}
